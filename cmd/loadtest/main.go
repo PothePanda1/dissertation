@@ -8,18 +8,17 @@ import (
 	"time"
 )
 
-// Measure from the caller's perspective, including sending the request
-// and receiving the complete response.
+// sendRequest measures latency through the final response byte.
 func sendRequest(client *http.Client, number int) error {
 	start := time.Now()
 
-	response, err := client.Get("http://localhost:8080/work")
+	response, err := client.Get("http://localhost:8081/inventory")
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
 
-	// Consume the response without printing it, keeping output focused on measurements.
+	// Reading to EOF allows connection reuse.
 	_, err = io.Copy(io.Discard, response.Body)
 	if err != nil {
 		return err
@@ -38,13 +37,11 @@ func sendRequest(client *http.Client, number int) error {
 }
 
 func main() {
-	// Reuse one client so requests can reuse connections.
-	// Set a timeout so an unresponsive server cannot stall the test indefinitely.
+	// The timeout includes reading the response body.
 	client := &http.Client{
 		Timeout: 10 * time.Second,
 	}
 
-	// Establish a sequential baseline before testing simultaneous requests.
 	for i := 1; i <= 10; i++ {
 		if err := sendRequest(client, i); err != nil {
 			log.Fatalf("Request %d failed: %v", i, err)

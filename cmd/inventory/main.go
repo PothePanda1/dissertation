@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// doWork produces a repeatable, CPU-bound workload
+// doWork simulates CPU load with chained SHA-256 hashes.
 func doWork(iterations int) [32]byte {
 	result := sha256.Sum256([]byte("synthetic workload"))
 
@@ -19,27 +19,26 @@ func doWork(iterations int) [32]byte {
 	return result
 }
 
-func handleWork(w http.ResponseWriter, r *http.Request) {
+func handleInventory(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
-	// Keep processing work per request fixed, so load tests only vary incoming traffic
+	// Keep computational work constant across requests.
 	result := doWork(100_000)
 
 	fmt.Fprintf(w, "Work completed\nResult: %x\n", result)
 
 	duration := time.Since(start)
 
-	// Printing a log for every request adds overhead and may slow the server under heavy traffic
+	// Exclude logging overhead from the measured duration.
 	log.Printf("Handled %s in %s", r.URL.Path, duration)
 }
 
 func main() {
-	http.HandleFunc("/work", handleWork)
+	http.HandleFunc("/inventory", handleInventory)
 
-	log.Println("Server running at http://localhost:8080/work")
+	log.Println("Server running at http://localhost:8081/inventory")
 
-	// No concurrency limit implemented yet
-	err := http.ListenAndServe(":8080", nil)
+	err := http.ListenAndServe(":8081", nil)
 	if err != nil {
 		log.Fatal(err)
 	}

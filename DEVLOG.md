@@ -17,3 +17,12 @@
 - Reused one HTTP client to allow connection reuse and set a 10-second timeout per request.
 - Added output showing each request’s number, HTTP status and elapsed time.
 - Next session: run the sequential client, inspect its results, then introduce concurrent requests for comparison.
+
+## 28 December 2026
+- Moved the existing HTTP server into `cmd/inventory/main.go` to establish an independent Inventory service.
+- Changed the endpoint from `/work` to `/inventory` and the listening port from `8080` to `8081`.
+- Preserved the existing CPU workload, response format and handler timing.
+- Updated the sequential testing client to send requests directly to Inventory.
+- Added an automated handler test using `net/http/httptest` to verify the HTTP status and response body against the original implementation.
+- Verified that the response remained identical and all 10 sequential requests returned HTTP 200.
+- Next session: introduce the Catalogue service and establish HTTP communication between Catalogue and Inventory.
