@@ -57,3 +57,24 @@ func TestCancelledInventoryWritesNoBody(t *testing.T) {
 		t.Errorf("cancelled request wrote %q", rec.Body.String())
 	}
 }
+
+func TestHealthBypassesInventory(t *testing.T) {
+	calls := 0
+	mux := newMux(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+	})
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "OK\n" {
+		t.Errorf("health response = %d %q", rec.Code, rec.Body.String())
+	}
+	if calls != 0 {
+		t.Fatalf("health probe invoked Inventory %d times", calls)
+	}
+
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/inventory", nil))
+	if calls != 1 {
+		t.Errorf("work handler calls = %d, want 1", calls)
+	}
+}

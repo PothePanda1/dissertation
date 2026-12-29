@@ -44,12 +44,21 @@ func handleInventory(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Handled %s in %s", r.URL.Path, duration)
 }
 
+func newMux(work http.HandlerFunc) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/inventory", work)
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, "OK")
+	})
+	return mux
+}
+
 func main() {
-	http.HandleFunc("/inventory", handleInventory)
+	mux := newMux(handleInventory)
 
 	log.Println("Server running at http://localhost:8081/inventory")
 
-	err := http.ListenAndServe(":8081", nil)
+	err := http.ListenAndServe(":8081", mux)
 	if err != nil {
 		log.Fatal(err)
 	}

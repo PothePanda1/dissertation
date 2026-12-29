@@ -67,10 +67,19 @@ func handleCatalogue(client *http.Client, inventoryBaseURL string) http.HandlerF
 	}
 }
 
+func newMux(work http.HandlerFunc) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /catalogue", work)
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, "OK\n")
+	})
+	return mux
+}
+
 func main() {
 	client := newInventoryClient()
-	http.HandleFunc("GET /catalogue", handleCatalogue(client, "http://localhost:8081"))
+	mux := newMux(handleCatalogue(client, "http://localhost:8081"))
 
 	log.Println("Catalogue running at http://localhost:8080/catalogue")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	log.Fatal(http.ListenAndServe(":8080", mux))
 }

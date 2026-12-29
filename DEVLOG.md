@@ -38,4 +38,6 @@
 - Reproduced an automatic GET retry on a reused connection and disabled HTTP connection reuse on both hops. Fresh connections add setup overhead.
 - Verified cancellation, stalled headers and bodies, and recovery after restarting Inventory without restarting Catalogue.
 - Disabled redirects in the load client. Verified that 10 requests returned `302` without contacting the redirect target.
-- Next session: add independent health endpoints to Catalogue and Inventory.
+- Added independent `GET /health` endpoints to Catalogue and Inventory. Verified that probes bypassed both work handlers.
+- Observed `200` from Catalogue's `/health` while `/catalogue` returned `502` with Inventory offline and `504` when it stalled.
+- Next session: measure request outcomes and latency separately from health checks.
