@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"log"
@@ -8,22 +9,32 @@ import (
 	"time"
 )
 
-// doWork simulates CPU load with chained SHA-256 hashes.
-func doWork(iterations int) [32]byte {
+const cancellationInterval = 1024
+
+// doWork checks for cancellation between batches of chained hashes.
+func doWork(ctx context.Context, iterations int) ([32]byte, error) {
 	result := sha256.Sum256([]byte("synthetic workload"))
 
-	for i := 0; i < iterations; i++ {
-		result = sha256.Sum256(result[:])
+	for start := 0; start < iterations; start += cancellationInterval {
+		if err := ctx.Err(); err != nil {
+			return [32]byte{}, err
+		}
+		for range min(cancellationInterval, iterations-start) {
+			result = sha256.Sum256(result[:])
+		}
 	}
 
-	return result
+	return result, ctx.Err()
 }
 
 func handleInventory(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
-	// Keep computational work constant across requests.
-	result := doWork(100_000)
+	// Keep computational work constant across successful requests.
+	result, err := doWork(r.Context(), 100_000)
+	if err != nil {
+		return
+	}
 
 	fmt.Fprintf(w, "Work completed\nResult: %x\n", result)
 

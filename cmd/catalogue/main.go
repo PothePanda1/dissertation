@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -9,11 +11,24 @@ import (
 
 func newInventoryClient() *http.Client {
 	return &http.Client{
-		Timeout: 5 * time.Second,
+		// Fresh HTTP/1 connections prevent transparent GET retries after disconnects.
+		Transport: &http.Transport{DisableKeepAlives: true},
+		Timeout:   5 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
+}
+
+func inventoryError(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() != nil {
+		return
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		http.Error(w, "Inventory timed out", http.StatusGatewayTimeout)
+		return
+	}
+	http.Error(w, "Inventory request failed", http.StatusBadGateway)
 }
 
 func handleCatalogue(client *http.Client, inventoryBaseURL string) http.HandlerFunc {
@@ -26,11 +41,14 @@ func handleCatalogue(client *http.Client, inventoryBaseURL string) http.HandlerF
 
 		resp, err := client.Do(req)
 		if err != nil {
-			http.Error(w, "Inventory request failed", http.StatusBadGateway)
+			inventoryError(w, r, err)
 			return
 		}
 		defer resp.Body.Close()
 
+		if r.Context().Err() != nil {
+			return
+		}
 		if resp.StatusCode != http.StatusOK {
 			http.Error(w, "Unexpected Inventory status", http.StatusBadGateway)
 			return
@@ -39,7 +57,10 @@ func handleCatalogue(client *http.Client, inventoryBaseURL string) http.HandlerF
 		// Read the small response in full before committing HTTP 200.
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			http.Error(w, "Incomplete Inventory response", http.StatusBadGateway)
+			inventoryError(w, r, err)
+			return
+		}
+		if r.Context().Err() != nil {
 			return
 		}
 		w.Write(body)

@@ -33,4 +33,9 @@
 - Disabled redirects and read the full Inventory response before returning success.
 - Tested the downstream method, path and call count, non-200 responses and incomplete response bodies.
 - Verified that both services returned identical responses and 10 successful client requests produced 10 Inventory calls.
-- Next session: test timeouts, cancellation and recovery after Inventory failures.
+- Distinguished Inventory timeouts (`504`) from connection failures (`502`) in Catalogue.
+- Checked for cancellation every 1,024 hashes in `doWork` and preserved the original response for completed requests.
+- Reproduced an automatic GET retry on a reused connection and disabled HTTP connection reuse on both hops. Fresh connections add setup overhead.
+- Verified cancellation, stalled headers and bodies, and recovery after restarting Inventory without restarting Catalogue.
+- Disabled redirects in the load client. Verified that 10 requests returned `302` without contacting the redirect target.
+- Next session: add independent health endpoints to Catalogue and Inventory.

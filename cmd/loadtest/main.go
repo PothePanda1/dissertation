@@ -18,7 +18,7 @@ func sendRequest(client *http.Client, number int) error {
 	}
 	defer response.Body.Close()
 
-	// Reading to EOF allows connection reuse.
+	// Include the full response body in the latency measurement.
 	_, err = io.Copy(io.Discard, response.Body)
 	if err != nil {
 		return err
@@ -36,12 +36,20 @@ func sendRequest(client *http.Client, number int) error {
 	return nil
 }
 
-func main() {
+func newCatalogueClient() *http.Client {
 	// The timeout includes reading the response body.
-	client := &http.Client{
-		Timeout: 10 * time.Second,
+	return &http.Client{
+		// Prevent transparent retries from increasing offered traffic.
+		Transport: &http.Transport{DisableKeepAlives: true},
+		Timeout:   10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 	}
+}
 
+func main() {
+	client := newCatalogueClient()
 	for i := 1; i <= 10; i++ {
 		if err := sendRequest(client, i); err != nil {
 			log.Fatalf("Request %d failed: %v", i, err)
