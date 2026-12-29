@@ -12,7 +12,7 @@ import (
 func sendRequest(client *http.Client, number int) error {
 	start := time.Now()
 
-	response, err := client.Get("http://localhost:8081/inventory")
+	response, err := client.Get("http://localhost:8080/catalogue")
 	if err != nil {
 		return err
 	}

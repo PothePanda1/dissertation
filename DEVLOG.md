@@ -26,3 +26,11 @@
 - Added an automated handler test using `net/http/httptest` to verify the HTTP status and response body against the original implementation.
 - Verified that the response remained identical and all 10 sequential requests returned HTTP 200.
 - Next session: introduce the Catalogue service and establish HTTP communication between Catalogue and Inventory.
+
+## 29 December 2026
+- Added `GET /catalogue` on port `8080` and redirected the sequential client to Catalogue.
+- Reused an `http.Client` with a five-second timeout and linked each Inventory request to the incoming request context.
+- Disabled redirects and read the full Inventory response before returning success.
+- Tested the downstream method, path and call count, non-200 responses and incomplete response bodies.
+- Verified that both services returned identical responses and 10 successful client requests produced 10 Inventory calls.
+- Next session: test timeouts, cancellation and recovery after Inventory failures.
