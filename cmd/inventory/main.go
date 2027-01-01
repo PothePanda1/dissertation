@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sync/atomic"
 	"time"
 )
 
+// Do the simulated work in small batches so an interrupted request can stop
+// before it finishes all 100,000 calculations.
 const cancellationInterval = 1024
 
 // doWork checks for cancellation between batches of chained hashes.
@@ -16,6 +19,7 @@ func doWork(ctx context.Context, iterations int) ([32]byte, error) {
 	result := sha256.Sum256([]byte("synthetic workload"))
 
 	for start := 0; start < iterations; start += cancellationInterval {
+		// Check whether Catalogue or the caller has cancelled this request.
 		if err := ctx.Err(); err != nil {
 			return [32]byte{}, err
 		}
@@ -27,21 +31,36 @@ func doWork(ctx context.Context, iterations int) ([32]byte, error) {
 	return result, ctx.Err()
 }
 
+var activeWork atomic.Int64
+
+type inventoryMeasurement struct {
+	started                 time.Time
+	processing              time.Duration
+	activeEntry, activeExit int64
+}
+
+// measureWork excludes response writing from processing time and active work.
+func (m *inventoryMeasurement) measureWork(ctx context.Context) ([32]byte, error) {
+	m.activeEntry = activeWork.Add(1)
+	defer func() {
+		m.processing = time.Since(m.started)
+		m.activeExit = activeWork.Add(-1)
+	}()
+	m.started = time.Now()
+	return doWork(ctx, 100_000)
+}
+
 func handleInventory(w http.ResponseWriter, r *http.Request) {
-	start := time.Now()
-
-	// Keep computational work constant across successful requests.
-	result, err := doWork(r.Context(), 100_000)
+	var m inventoryMeasurement
+	result, err := m.measureWork(r.Context())
+	outcome := "success"
 	if err != nil {
-		return
+		outcome = "cancelled"
+	} else if _, err := fmt.Fprintf(w, "Work completed\nResult: %x\n", result); err != nil {
+		outcome = "write_error"
 	}
-
-	fmt.Fprintf(w, "Work completed\nResult: %x\n", result)
-
-	duration := time.Since(start)
-
-	// Exclude logging overhead from the measured duration.
-	log.Printf("Handled %s in %s", r.URL.Path, duration)
+	log.Printf("service=inventory start_unix_ns=%d processing_ns=%d active_entry=%d active_exit=%d outcome=%s",
+		m.started.UnixNano(), m.processing.Nanoseconds(), m.activeEntry, m.activeExit, outcome)
 }
 
 func newMux(work http.HandlerFunc) *http.ServeMux {

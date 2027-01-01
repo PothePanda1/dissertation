@@ -41,3 +41,11 @@
 - Added independent `GET /health` endpoints to Catalogue and Inventory. Verified that probes bypassed both work handlers.
 - Observed `200` from Catalogue's `/health` while `/catalogue` returned `502` with Inventory offline and `504` when it stalled.
 - Next session: measure request outcomes and latency separately from health checks.
+
+## 1 January 2027
+- Recorded one result per client attempt, including failures and cancellations. Kept HTTP status separate from the outcome so incomplete responses counted as failures.
+- Timed Catalogue handlers and Inventory calls separately. Measured Inventory processing around `doWork`, excluding response writing.
+- Used `atomic.Int64` to count outstanding Catalogue requests and active Inventory work. Verified that overlapping requests drained to zero and `/health` produced no workload records.
+- Passed repeated tests and `go test -race -count=1 ./...`. Verified 10 results per live client run with Catalogue offline, Inventory offline and both services running.
+- Excluded local log writes from the timers. Logging can still delay response delivery and subsequent requests.
+- Next session: introduce configurable concurrent requests in the load client.
